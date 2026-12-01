@@ -117,7 +117,7 @@ const CouponDetailsPage: React.FC = () => {
   const rowsPerPage = 10;
 
   // Filter states
-  const [startDate, setStartDate] = useState<Date>(subDays(new Date(), 30));
+  const [startDate, setStartDate] = useState<Date>(subDays(new Date(), 365));
   const [endDate, setEndDate] = useState<Date>(new Date());
   const [selectedCouponId, setSelectedCouponId] = useState<string>("");
 
@@ -168,17 +168,21 @@ const CouponDetailsPage: React.FC = () => {
     }
   };
 
-  const fetchCouponUsageDetails = async (page: number = 1) => {
+  const fetchCouponUsageDetails = async (
+    page: number = 1,
+    overrideCouponId?: string | null
+  ) => {
     try {
       setUsageLoading(true);
+      const activeCouponId = overrideCouponId ?? selectedCouponId ?? couponId;
       const payload: any = {
         start_date: format(startDate, "yyyy-MM-dd"),
         end_date: format(endDate, "yyyy-MM-dd"),
         page,
         limit: rowsPerPage,
       };
-      if (selectedCouponId) {
-        payload.coupon_id = parseInt(selectedCouponId);
+      if (activeCouponId) {
+        payload.coupon_id = parseInt(String(activeCouponId), 10);
       }
 
       console.log("Fetching usage details with payload:", payload);
@@ -195,15 +199,21 @@ const CouponDetailsPage: React.FC = () => {
 
       const data: CouponUsageDetailsResponse = await response.json();
       console.log("Usage Details Response:", data);
-      if (data.results.success && data.results.data.data) {
+      if (data.results.success && Array.isArray(data.results.data?.data)) {
         setUsageDetails(data.results.data.data);
-        setTotalTablePages(data.results.data.totalPages);
-        setCurrentTablePage(data.results.data.currentPage);
+        setTotalTablePages(data.results.data.totalPages || 1);
+        setCurrentTablePage(data.results.data.currentPage || page);
       } else {
-        throw new Error(data.results.message || "Failed to fetch coupon usage details");
+        setUsageDetails([]);
+        setTotalTablePages(1);
+        setCurrentTablePage(1);
+        if (!data.results.success) {
+          throw new Error(data.results.message || "Failed to fetch coupon usage details");
+        }
       }
     } catch (err) {
       console.error("Fetch Usage Details Error:", err);
+      setUsageDetails([]);
       setError(err instanceof Error ? err.message : "An error occurred while fetching coupon usage details");
       toast.error(err instanceof Error ? err.message : "An error occurred while fetching coupon usage details");
     } finally {
@@ -239,8 +249,8 @@ const CouponDetailsPage: React.FC = () => {
   const handleViewUsageDetails = () => {
     setUsageDetails([]);
     setSelectedCouponId(couponId);
-    fetchCouponUsageDetails();
     setUsageDialogOpen(true);
+    fetchCouponUsageDetails(1, couponId);
   };
 
   const handleCouponClose = () => {

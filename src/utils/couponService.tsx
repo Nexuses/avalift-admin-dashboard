@@ -47,8 +47,10 @@ export async function getCouponData(couponId: number, token: string | null) {
     coupon_description: data.coupon_description,
     discount_value: parseFloat(data.discount_value),
     max_discount_amount: parseFloat(data.max_discount_amount),
-    valid_from: new Date(data.valid_from),
-    valid_to: new Date(data.valid_to),
+    // Keep as date-only strings so the form can parse local calendar days
+    // without UTC timezone shifts from `new Date('YYYY-MM-DD')`.
+    valid_from: data.valid_from,
+    valid_to: data.valid_to,
     usage_limit: data.usage_limit,
     is_active: data.is_active,
     organization_id: data.organization_id || null,

@@ -30,6 +30,27 @@ import "react-datepicker/dist/react-datepicker.css";
 import { getGroups, getCouponData, submitCoupon } from "@/utils/couponService";
 import { Group } from "@/utils/couponService";
 
+/** Parse YYYY-MM-DD (or ISO) as a local calendar date to avoid UTC day shifts. */
+const parseDateOnly = (value: string | Date): Date => {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return new Date(value.getFullYear(), value.getMonth(), value.getDate());
+  }
+  const datePart = String(value).split("T")[0];
+  const [year, month, day] = datePart.split("-").map(Number);
+  if (!year || !month || !day) {
+    return new Date();
+  }
+  return new Date(year, month - 1, day);
+};
+
+/** Format a Date as YYYY-MM-DD in local time (no UTC conversion). */
+const formatDateOnly = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 const formSchema = z
   .object({
     coupon_title: z.string().min(1, "Coupon title is required"),
@@ -112,12 +133,12 @@ export function CreateCouponForm({
       usage_limit: 100,
       max_usage_per_user: undefined,
       is_active: true,
-      organization_id: 1,
-      first_order_only: true,
+      organization_id: null,
+      first_order_only: false,
       min_subtotal: undefined,
       max_subtotal: undefined,
       applicable_user_groups: [],
-      no_group_specified: false,
+      no_group_specified: true,
     },
   });
 
@@ -161,8 +182,8 @@ export function CreateCouponForm({
             max_discount_amount: couponData.max_discount_amount
               ? couponData.max_discount_amount
               : undefined,
-            valid_from: new Date(couponData.valid_from),
-            valid_to: new Date(couponData.valid_to),
+            valid_from: parseDateOnly(couponData.valid_from),
+            valid_to: parseDateOnly(couponData.valid_to),
             usage_limit: parseInt(couponData.usage_limit),
             max_usage_per_user: couponData.max_usage_per_user
             ? couponData.max_usage_per_user
@@ -176,9 +197,7 @@ export function CreateCouponForm({
             applicable_user_groups: couponData.applicable_user_groups || [],
             no_group_specified: couponData.no_group_specified || false,
             first_order_only: couponData.first_order_only || false,
-            organization_id: couponData.organization_id !== undefined
-              ? couponData.organization_id
-              : 1,
+            organization_id: couponData.organization_id ?? null,
               
             coupon_title: couponData.coupon_title || "",
             coupon_code: couponData.coupon_code || "",
@@ -231,11 +250,11 @@ export function CreateCouponForm({
         discount_type: values.discount_type,
         discount_value: values.discount_value,
         max_discount_amount: values.max_discount_amount,
-        valid_from: values.valid_from.toISOString().split("T")[0],
-        valid_to: values.valid_to.toISOString().split("T")[0],
+        valid_from: formatDateOnly(values.valid_from),
+        valid_to: formatDateOnly(values.valid_to),
         usage_limit: values.usage_limit,
         max_usage_per_user: values.max_usage_per_user,
-        is_active: true,
+        is_active: values.is_active,
         organization_id: values.organization_id,
         is_combinable: false,
         first_order_only: values.first_order_only,
@@ -360,20 +379,27 @@ export function CreateCouponForm({
                   </FormLabel>
                   <Select
                     onValueChange={(value) => {
-                      const orgId = value ? parseInt(value) : null;
-                      field.onChange(orgId);
+                      field.onChange(
+                        !value || value === "all" ? null : parseInt(value, 10)
+                      );
                     }}
-                    value={field.value ? field.value.toString() : ""}
+                    value={field.value ? field.value.toString() : "all"}
                   >
                     <FormControl>
                       <SelectTrigger
                         disabled={!!couponId}
                         className="h-9 sm:h-10 w-full bg-gray-100 border-none focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none rounded text-xs sm:text-sm"
                       >
-                        <SelectValue placeholder="Select an organization" />
+                        <SelectValue placeholder="All organizations" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent className="border-gray-200 bg-white shadow-md rounded max-h-60 overflow-y-auto">
+                      <SelectItem
+                        value="all"
+                        className="text-xs sm:text-sm hover:bg-gray-100"
+                      >
+                        All organizations
+                      </SelectItem>
                       {orgs.map((org) => (
                         <SelectItem
                           key={org.id}
@@ -485,9 +511,14 @@ export function CreateCouponForm({
                   <FormControl>
                     <DatePicker
                       selected={field.value}
-                      onChange={(date: Date | null) => field.onChange(date || new Date())}
-                      minDate={new Date()}
-                      maxDate={new Date("2025-12-31")}
+                      onChange={(date: Date | null) => {
+                        if (date) field.onChange(date);
+                      }}
+                      minDate={
+                        couponId && field.value && field.value < new Date()
+                          ? field.value
+                          : undefined
+                      }
                       dateFormat="MMMM d, yyyy"
                       className="h-9 sm:h-10 w-full pl-2 sm:pl-3 bg-gray-100 border-none focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none rounded text-xs sm:text-sm"
                       placeholderText="Pick a date"
@@ -508,8 +539,10 @@ export function CreateCouponForm({
                   <FormControl>
                     <DatePicker
                       selected={field.value}
-                      onChange={(date: Date | null) => field.onChange(date || new Date())}
-                      minDate={new Date()}
+                      onChange={(date: Date | null) => {
+                        if (date) field.onChange(date);
+                      }}
+                      minDate={form.getValues("valid_from") || undefined}
                       dateFormat="MMMM d, yyyy"
                       className="h-9 sm:h-10 w-full pl-2 sm:pl-3 bg-gray-100 border-none focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none rounded text-xs sm:text-sm"
                       placeholderText="Pick a date"

@@ -143,7 +143,7 @@ const CouponsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [editCouponId, setEditCouponId] = useState<number | null>(null);
   const [couponUsages, setCouponUsages] = useState<{ [key: number]: number }>({});
-  const [startDate, setStartDate] = useState<Date | null>(subDays(new Date(), 30));
+  const [startDate, setStartDate] = useState<Date | null>(subDays(new Date(), 365));
   const [endDate, setEndDate] = useState<Date | null>(new Date());
   const [dateFilterDialogOpen, setDateFilterDialogOpen] = useState(false);
   const [usageDialogOpen, setUsageDialogOpen] = useState(false);
@@ -263,14 +263,20 @@ const CouponsPage: React.FC = () => {
       if (!response.ok) throw new Error("Failed to fetch coupon usage details");
 
       const data: CouponUsageDetailsResponse = await response.json();
-      if (data.results.success && data.results.data.data) {
+      if (data.results.success && Array.isArray(data.results.data?.data)) {
         setUsageDetails(data.results.data.data);
-        setTotalTablePages(data.results.data.totalPages);
-        setCurrentTablePage(data.results.data.currentPage);
+        setTotalTablePages(data.results.data.totalPages || 1);
+        setCurrentTablePage(data.results.data.currentPage || page);
       } else {
-        throw new Error(data.results.message || "Failed to fetch coupon usage details");
+        setUsageDetails([]);
+        setTotalTablePages(1);
+        setCurrentTablePage(1);
+        if (!data.results.success) {
+          throw new Error(data.results.message || "Failed to fetch coupon usage details");
+        }
       }
     } catch (err) {
+      setUsageDetails([]);
       setError(err instanceof Error ? err.message : "An error occurred while fetching coupon usage details");
       toast.error(err instanceof Error ? err.message : "An error occurred while fetching coupon usage details");
     } finally {
@@ -316,7 +322,7 @@ const CouponsPage: React.FC = () => {
 
   // Reset date filters to default
   const resetDateFilters = () => {
-    setStartDate(subDays(new Date(), 30));
+    setStartDate(subDays(new Date(), 365));
     setEndDate(new Date());
     setError(null);
     setCouponUsages({}); // Clear usage data
