@@ -21,6 +21,10 @@ import organizationService from "@/utils/organizationSevice";
 // import { ApiResponse } from "@/components/utils/apiFetcher"; 
 import { ShowFareTable } from "@/components/ShowFareTable";
 import { ApiResponse } from "@/utils/apiFetcher";
+import {
+  canManageOrgRideTypes,
+  ORG_RATE_TYPE_OPTIONS,
+} from "@/utils/pricingAccess";
 
 // Define interfaces
 interface Charge {
@@ -41,13 +45,16 @@ interface Fare {
   is_active: boolean;
   vat: number;
   rates: {
-    per_min: number;
-    per_hour: number;
-    base_fare: number;
-    half_day: number;
-    full_day: number;
-    fixed?:number;
-   
+    per_min?: number;
+    per_hour?: number;
+    base_fare?: number;
+    half_day?: number;
+    full_day?: number;
+    fixed?: number;
+    rta_test?: number;
+    garage_ride?: number;
+    pet_ride?: number;
+    per_hour_tiers?: { [key: string]: number };
   };
 }
 interface Organization {
@@ -65,13 +72,28 @@ tomorrow.setDate(new Date().getDate() + 1);
 const tomorrowStr = tomorrow.toISOString().split("T")[0];
 
 const OtherOrganizationPricing: React.FC = () => {
+  const canManageTypes = canManageOrgRideTypes();
   // Pricing form state
-  const [payPerMinute] = useState("");
-  // const [payPerHour] = useState("");
-   const [fixedRate,setFixedRate]=useState("");
-  const [baseFare] = useState("");
-  const [halfDay] = useState("");
-  const [fullDay] = useState("");
+  const [rateValues, setRateValues] = useState<Record<string, string>>({
+    fixed: "",
+    base_fare: "",
+    per_min: "",
+    half_day: "",
+    full_day: "",
+    rta_test: "",
+    garage_ride: "",
+    pet_ride: "",
+  });
+  const [enabledTypes, setEnabledTypes] = useState<Record<string, boolean>>({
+    fixed: true,
+    base_fare: false,
+    per_min: false,
+    half_day: false,
+    full_day: false,
+    rta_test: false,
+    garage_ride: false,
+    pet_ride: false,
+  });
   const [effectiveFrom, setEffectiveFrom] = useState(todayStr);
   const [effectiveTo, setEffectiveTo] = useState(tomorrowStr);
   const [currency, setCurrency] = useState("AED");
@@ -220,14 +242,26 @@ const OtherOrganizationPricing: React.FC = () => {
       return acc;
     }, {});
 
-    const rates = {
-      base_fare: parseFloat(baseFare) || 0,
-      per_min: parseFloat(payPerMinute) || 0,
-      // per_hour: parseFloat(payPerHour) || 0,
-      half_day: parseFloat(halfDay) || 0,
-      full_day: parseFloat(fullDay) || 0,
-      fixed:parseFloat(fixedRate)||0,
-    };
+    if (!canManageTypes) {
+      toast.error("Only Super Admin / Avalift team can add ride types to organization pricing.");
+      return;
+    }
+
+    const rates: Record<string, number> = {};
+    for (const opt of ORG_RATE_TYPE_OPTIONS) {
+      if (!enabledTypes[opt.key]) continue;
+      const raw = rateValues[opt.key];
+      if (raw === undefined || raw.trim() === "" || isNaN(Number(raw)) || Number(raw) < 0) {
+        toast.error(`Please enter a valid rate for ${opt.label}.`);
+        return;
+      }
+      rates[opt.key] = parseFloat(raw);
+    }
+
+    if (Object.keys(rates).length === 0) {
+      toast.error("Enable at least one ride type and set its rate.");
+      return;
+    }
 
     const payload = {
       organization_id: selectedOrg,
@@ -294,6 +328,7 @@ const OtherOrganizationPricing: React.FC = () => {
 
       <h1 className="text-3xl font-bold text-gray-900 mb-8">Manage Ride Pricing for Organizations</h1>
 
+      {canManageTypes && (
       <Button
         onClick={handleAddPricingClick}
         className="mb-6 bg-blue-500 hover:bg-blue-500 text-white font-semibold py-2 px-4 rounded shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-2"
@@ -301,6 +336,12 @@ const OtherOrganizationPricing: React.FC = () => {
         {showPricingForm ? "Hide Pricing Form" : "Add Pricing"}
         {showPricingForm ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
       </Button>
+      )}
+      {!canManageTypes && (
+        <p className="mb-4 text-sm text-gray-600">
+          You can update rates of existing ride types below. Only Super Admin / Avalift team can add or remove ride types.
+        </p>
+      )}
 
       {showPricingForm && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -367,38 +408,40 @@ const OtherOrganizationPricing: React.FC = () => {
                   className="mt-1 bg-gray-50 border-gray-200 focus:ring-2 focus:ring-blue-500 rounded"
                 />
               </div> */}
-              <div>
-                <Label htmlFor="fixed" className="text-sm font-medium text-gray-700">
-                  Fixed
+              <div className="space-y-3">
+                <Label className="text-sm font-medium text-gray-700">
+                  Ride Types & Rates
                 </Label>
-                <Input
-                  id="fixed"
-                  type="number"
-                  value={fixedRate}
-                  onChange={(e) => setFixedRate(e.target.value)}
-                  onWheel={(e) => e.target instanceof HTMLElement && e.target.blur()}
-                  placeholder=""
-                  className="mt-1 bg-gray-50 border-gray-200 focus:ring-2 focus:ring-blue-500 rounded"
-                />
+                <p className="text-xs text-gray-500">
+                  Enable ride types for this organization and set their rates.
+                </p>
+                {ORG_RATE_TYPE_OPTIONS.map((opt) => (
+                  <div
+                    key={opt.key}
+                    className="flex items-center gap-3 p-2 bg-gray-50 rounded border border-gray-100"
+                  >
+                    <Switch
+                      checked={!!enabledTypes[opt.key]}
+                      onCheckedChange={(checked) =>
+                        setEnabledTypes((prev) => ({ ...prev, [opt.key]: checked }))
+                      }
+                      className="data-[state=checked]:bg-blue-600"
+                    />
+                    <Label className="w-28 text-sm text-gray-700 shrink-0">{opt.label}</Label>
+                    <Input
+                      type="number"
+                      disabled={!enabledTypes[opt.key]}
+                      value={rateValues[opt.key] || ""}
+                      onChange={(e) =>
+                        setRateValues((prev) => ({ ...prev, [opt.key]: e.target.value }))
+                      }
+                      onWheel={(e) => e.target instanceof HTMLElement && e.target.blur()}
+                      placeholder="Rate"
+                      className="bg-white border-gray-200 focus:ring-2 focus:ring-blue-500 rounded"
+                    />
+                  </div>
+                ))}
               </div>
-
-            
-                
-
-              {/* <div>
-                <Label htmlFor="baseFare" className="text-sm font-medium text-gray-700">
-                  Base Fare
-                </Label>
-                <Input
-                  id="baseFare"
-                  type="number"
-                  value={baseFare}
-                  onChange={(e) => setBaseFare(e.target.value)}
-                  onWheel={(e) => e.target instanceof HTMLElement && e.target.blur()}
-                  placeholder=""
-                  className="mt-1 bg-gray-50 border-gray-200 focus:ring-2 focus:ring-blue-500 rounded"
-                />
-              </div> */}
 
               <div>
                 <Label htmlFor="vat" className="text-sm font-medium text-gray-700">

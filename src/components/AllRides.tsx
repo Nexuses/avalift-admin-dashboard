@@ -377,6 +377,7 @@ export function AllRidesTable() {
           <option value="full_day">Full Day</option>
           <option value="rta_test">RTA Test</option>
           <option value="garage_ride">Garage Ride</option>
+          <option value="pet_ride">Pet Ride</option>
         </select>
 
         {/* Date Filters */}

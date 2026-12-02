@@ -182,7 +182,7 @@ const createRideSchema = z
     estimated_distance: z.string().optional(),
     hours_booked: z.number().nullable().optional(),
     ride_type: z.enum(["scheduled", "instant"]),
-    rate_type: z.enum(["per_min", "per_hour", "half_day", "full_day", "fixed", "rta_test", "garage_ride"]),
+    rate_type: z.enum(["per_min", "per_hour", "half_day", "full_day", "fixed", "rta_test", "garage_ride", "pet_ride"]),
     requested_pickup_point: z.string().min(1, "Pickup location is required"),
     requested_drop_point: z.string().min(1, "Drop location is required"),
     requested_pickup: z.object({ lat: z.number(), long: z.number() }),
@@ -351,6 +351,7 @@ export function CreateRideForm({
     { value: "fixed", label: "Fixed" },
     { value: "rta_test", label: "RTA" },
     { value: "garage_ride", label: "Garage Ride" },
+    { value: "pet_ride", label: "Pet Ride" },
   ];
 
   const form = useForm<CreateRideFormValues>({
@@ -430,6 +431,8 @@ export function CreateRideForm({
       form.setValue("estimated_time_in_minutes", 60); // Example: 1 hour for RTA test
     } else if (rateType === "fixed") {
       form.setValue("estimated_time_in_minutes", 60); // Fixed might not use time
+    } else if (rateType === "pet_ride") {
+      form.setValue("estimated_time_in_minutes", 60);
     } else if (rateType === "garage_ride") {
       form.setValue("estimated_time_in_minutes", 60); // Example: 30 min for garage
     } else if (rateType === "per_min") {
@@ -568,7 +571,7 @@ export function CreateRideForm({
   const debounceTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   
   useEffect(() => {
-    const shouldCalculateTime = ["per_min", "fixed", "rta_test", "garage_ride"].includes(rateType);
+    const shouldCalculateTime = ["per_min", "fixed", "rta_test", "garage_ride", "pet_ride"].includes(rateType);
 
     // Check if coordinates have actually changed
     const pickupChanged = prevCoordsRef.current.pickup?.lat !== pickupCoords.lat || 

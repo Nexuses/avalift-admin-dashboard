@@ -21,6 +21,7 @@ export interface Invoice {
   amount_paid: string;
   is_paid: boolean;
   invoice_file: string;
+  utilization_report_file?: string | null;
   ride_ids: string[];
   createdAt: string;
   updatedAt: string;

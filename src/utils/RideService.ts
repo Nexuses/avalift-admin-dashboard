@@ -354,7 +354,7 @@ export interface CreateRidePayload {
   estimated_time_in_minutes: number;
   hours_booked?: number | null;
   ride_type: "scheduled" | "instant";
-  rate_type: "per_min" | "per_hour" | "half_day" | "full_day" | "fixed" | "rta_test" | "garage_ride";
+  rate_type: "per_min" | "per_hour" | "half_day" | "full_day" | "fixed" | "rta_test" | "garage_ride" | "pet_ride";
   requested_pickup_point: string;
   requested_drop_point: string;
   requested_pickup: { lat: number; long: number };

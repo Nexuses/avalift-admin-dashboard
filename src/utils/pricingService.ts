@@ -22,10 +22,8 @@ interface PricingPayload {
   is_active: boolean;
   mandatory_charges: Record<string, MandatoryCharge>;
   other_charges: Record<string, MandatoryCharge>;
-  rates: {
-    per_min: number;
-    // per_hour: number;
-  };
+  rates: Record<string, number | Record<string, number>>;
+  vat?: number;
 }
 
 /**

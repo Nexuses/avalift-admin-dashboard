@@ -72,6 +72,7 @@ interface Invoice {
   amount_paid: string;
   is_paid: boolean;
   invoice_file: string;
+  utilization_report_file?: string | null;
   ride_ids: string[];
   createdAt: string;
   updatedAt: string;
@@ -390,8 +391,22 @@ export default function InvoiceReport() {
                       variant="outline"
                       onClick={() => handleExport(invoice.invoice_file, invoice.invoice_number)}
                     >
-                      Export
+                      Export Invoice
                     </Button>
+                    {invoice.utilization_report_file && (
+                      <Button
+                        className="rounded h-8 text-sm px-3"
+                        variant="outline"
+                        onClick={() =>
+                          handleExport(
+                            invoice.utilization_report_file!,
+                            `${invoice.invoice_number}-utilization`
+                          )
+                        }
+                      >
+                        Utilization Report
+                      </Button>
+                    )}
                     {!invoice.is_paid && (
                       <Button
                         className="rounded h-8 text-sm px-3"

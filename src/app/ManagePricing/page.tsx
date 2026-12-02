@@ -45,6 +45,7 @@ interface Fare {
     fixed?: number;
     garage_ride?: number;
     rta_test?: number;
+    pet_ride?: number;
     per_hour_tiers?: { [key: string]: number };
   };
 }
@@ -63,6 +64,7 @@ const ManagePricing: React.FC = () => {
   const [fullDay, setFullDay] = useState("");
   const [garageRide, setGarageRide] = useState("");
   const [rtaTest, setRtaTest] = useState("");
+  const [petRide, setPetRide] = useState("");
   const [effectiveFrom, setEffectiveFrom] = useState(todayStr);
   const [effectiveTo, setEffectiveTo] = useState(tomorrowStr);
   const [currency, setCurrency] = useState("AED");
@@ -202,6 +204,12 @@ const ManagePricing: React.FC = () => {
       isValid = false;
     }
 
+    // Validate petRide
+    if (!petRide || isNaN(Number(petRide)) || Number(petRide) <= 0) {
+      newErrors.petRide = "Pet ride rate is required .";
+      isValid = false;
+    }
+
     // Validate fixedRate
     if (!fixedRate || isNaN(Number(fixedRate)) || Number(fixedRate) <= 0) {
       newErrors.fixedRate = "Fixed rate is required .";
@@ -287,6 +295,7 @@ const ManagePricing: React.FC = () => {
       fixed: parseFloat(fixedRate),
       garage_ride: parseFloat(garageRide),
       rta_test: parseFloat(rtaTest),
+      pet_ride: parseFloat(petRide),
       per_hour_tiers: perHourTiersObj,
     };
 
@@ -611,6 +620,30 @@ const ManagePricing: React.FC = () => {
                 />
                 {errors.rtaTest && (
                   <p className="text-red-500 text-xs mt-1">{errors.rtaTest}</p>
+                )}
+              </div>
+
+              <div>
+                <Label
+                  htmlFor="petRide"
+                  className="text-sm font-medium text-gray-700"
+                >
+                  Pet Ride *
+                </Label>
+                <Input
+                  id="petRide"
+                  type="number"
+                  value={petRide}
+                  onChange={(e) => setPetRide(e.target.value)}
+                  onWheel={(e) => e.target instanceof HTMLElement && e.target.blur()}
+                  placeholder="Enter pet ride rate"
+                  required
+                  className={`mt-1 bg-gray-50 border-gray-200 focus:ring-2 focus:ring-blue-500 rounded ${
+                    errors.petRide ? "border-red-500" : ""
+                  }`}
+                />
+                {errors.petRide && (
+                  <p className="text-red-500 text-xs mt-1">{errors.petRide}</p>
                 )}
               </div>
 
